@@ -7,7 +7,7 @@
 | **status** | **String** |  |  |
 | **schema_version** | **String** |  |  |
 | **raw_contract_id** | **Integer** |  |  |
-| **occurrences** | [**Array&lt;PendingGameContractReceiptOccurrencesInner&gt;**](PendingGameContractReceiptOccurrencesInner.md) |  |  |
+| **occurrences** | [**Array&lt;PendingGameContractReceiptOccurrence&gt;**](PendingGameContractReceiptOccurrence.md) |  |  |
 
 ## Example
 

@@ -6,6 +6,7 @@ All URIs are relative to *http://api-gateway.default.svc.cluster.local*
 | ------ | ------------ | ----------- |
 | [**create_pending_game_contract**](PendingGameContractsApi.md#create_pending_game_contract) | **POST** /api/v1/pending_game_contracts |  |
 | [**delete_pending_game_contract**](PendingGameContractsApi.md#delete_pending_game_contract) | **DELETE** /api/v1/pending_game_contracts/{raw_contractId} |  |
+| [**get_pending_game_contract_receipt**](PendingGameContractsApi.md#get_pending_game_contract_receipt) | **GET** /api/v1/pending_game_contracts/{raw_contractId}/receipt |  |
 | [**get_pending_game_contracts**](PendingGameContractsApi.md#get_pending_game_contracts) | **GET** /api/v1/pending_game_contracts |  |
 | [**publish_pending_game_contract**](PendingGameContractsApi.md#publish_pending_game_contract) | **POST** /api/v1/pending_game_contracts/{raw_contractId}/publish |  |
 
@@ -102,11 +103,11 @@ end
 
 ## delete_pending_game_contract
 
-> delete_pending_game_contract(raw_contract_id, expected_sha256)
+> delete_pending_game_contract(raw_contract_id, expected_sha256, opts)
 
 
 
-Delete a pending guarantee PDF (cruft or a duplicate) and its stored file (WINAD-10815). The request carries `expected_sha256` (query or body), the digest of the PDF the caller reviewed. Inside the deletion transaction WinAD rechecks that the document is a GAME RawContract, still pending and that its stored PDF has that digest, and refuses on any mismatch, so a replacement PDF filed under the id and a PDF published a moment ago both survive. A document with GameContracts or used by another record is never deleted. Requires winad_write and a manage-level user. 
+Delete a pending guarantee PDF (cruft or a duplicate) and its stored file (WINAD-10815). The request carries `expected_sha256` (query or body), the digest of the PDF the caller reviewed, and optionally `expected_school_id` (WINAD-10822), the school it was reviewed for. Inside the deletion transaction WinAD rechecks that the document is a GAME RawContract, still pending, that its stored PDF has that digest and, when sent, that its school_id equals `expected_school_id` (a PDF with no school never matches), and refuses on any mismatch, so a replacement PDF filed under the id and a PDF published a moment ago both survive. A document with GameContracts or used by another record is never deleted. Requires winad_write and a manage-level user. 
 
 ### Examples
 
@@ -127,10 +128,13 @@ end
 api_instance = WinthropClient::PendingGameContractsApi.new
 raw_contract_id = 56 # Integer | 
 expected_sha256 = 'expected_sha256_example' # String | 
+opts = {
+  expected_school_id: 56 # Integer | The school the PDF was reviewed for. When sent it must equal the PDF's school_id, else 422 with code `school_mismatch`.
+}
 
 begin
   
-  api_instance.delete_pending_game_contract(raw_contract_id, expected_sha256)
+  api_instance.delete_pending_game_contract(raw_contract_id, expected_sha256, opts)
 rescue WinthropClient::ApiError => e
   puts "Error when calling PendingGameContractsApi->delete_pending_game_contract: #{e}"
 end
@@ -140,12 +144,12 @@ end
 
 This returns an Array which contains the response data (`nil` in this case), status code and headers.
 
-> <Array(nil, Integer, Hash)> delete_pending_game_contract_with_http_info(raw_contract_id, expected_sha256)
+> <Array(nil, Integer, Hash)> delete_pending_game_contract_with_http_info(raw_contract_id, expected_sha256, opts)
 
 ```ruby
 begin
   
-  data, status_code, headers = api_instance.delete_pending_game_contract_with_http_info(raw_contract_id, expected_sha256)
+  data, status_code, headers = api_instance.delete_pending_game_contract_with_http_info(raw_contract_id, expected_sha256, opts)
   p status_code # => 2xx
   p headers # => { ... }
   p data # => nil
@@ -160,10 +164,85 @@ end
 | ---- | ---- | ----------- | ----- |
 | **raw_contract_id** | **Integer** |  |  |
 | **expected_sha256** | **String** |  |  |
+| **expected_school_id** | **Integer** | The school the PDF was reviewed for. When sent it must equal the PDF&#39;s school_id, else 422 with code &#x60;school_mismatch&#x60;. | [optional] |
 
 ### Return type
 
 nil (empty response body)
+
+### Authorization
+
+[ApiKey](../README.md#ApiKey), [Oauth2](../README.md#Oauth2)
+
+### HTTP request headers
+
+- **Content-Type**: Not defined
+- **Accept**: application/json
+
+
+## get_pending_game_contract_receipt
+
+> <PendingGameContractState> get_pending_game_contract_receipt(raw_contract_id)
+
+
+
+Read-only state and receipt of a guarantee (GAME) PDF (WINAD-10822), for recovering a lost publish response. Never writes and never clears pending. `receipt` is null while the PDF is still pending, otherwise the stored receipt exactly as the publish returned it (without `status`; `request_sha256` is never returned). `game_intake_state` is `pending`, `internal_only` (published with skips only) or null (published with at least one write, or an ordinary document). Requires winad_read and a manage-level user. 
+
+### Examples
+
+```ruby
+require 'time'
+require 'winthrop-client-ruby'
+# setup authorization
+WinthropClient.configure do |config|
+  # Configure API key authorization: ApiKey
+  config.api_key['Authorization'] = 'YOUR API KEY'
+  # Uncomment the following line to set a prefix for the API key, e.g. 'Bearer' (defaults to nil)
+  # config.api_key_prefix['Authorization'] = 'Bearer'
+
+  # Configure OAuth2 access token for authorization: Oauth2
+  config.access_token = 'YOUR ACCESS TOKEN'
+end
+
+api_instance = WinthropClient::PendingGameContractsApi.new
+raw_contract_id = 56 # Integer | 
+
+begin
+  
+  result = api_instance.get_pending_game_contract_receipt(raw_contract_id)
+  p result
+rescue WinthropClient::ApiError => e
+  puts "Error when calling PendingGameContractsApi->get_pending_game_contract_receipt: #{e}"
+end
+```
+
+#### Using the get_pending_game_contract_receipt_with_http_info variant
+
+This returns an Array which contains the response data, status code and headers.
+
+> <Array(<PendingGameContractState>, Integer, Hash)> get_pending_game_contract_receipt_with_http_info(raw_contract_id)
+
+```ruby
+begin
+  
+  data, status_code, headers = api_instance.get_pending_game_contract_receipt_with_http_info(raw_contract_id)
+  p status_code # => 2xx
+  p headers # => { ... }
+  p data # => <PendingGameContractState>
+rescue WinthropClient::ApiError => e
+  puts "Error when calling PendingGameContractsApi->get_pending_game_contract_receipt_with_http_info: #{e}"
+end
+```
+
+### Parameters
+
+| Name | Type | Description | Notes |
+| ---- | ---- | ----------- | ----- |
+| **raw_contract_id** | **Integer** |  |  |
+
+### Return type
+
+[**PendingGameContractState**](PendingGameContractState.md)
 
 ### Authorization
 
@@ -263,7 +342,7 @@ end
 
 
 
-Publish a pending guarantee PDF (WINAD-10815) in ONE transaction: one GameContract per written occurrence, each linked to its existing Game(s), and pending cleared. It uses the RawContract that already exists (no second upload). The body is the per-occurrence plan of POST /game_contracts/apply (`game_ids`, `expected_games`, `game_contract`, with `occurrence_id` for `action_id`) plus the source binding `raw_contract_id` (must equal the path id) and `expected_sha256` (the stored PDF's digest). The Game snapshot also carries `neutral`, rechecked in the transaction. `game_contract.verified` is optional and may only be false: published rows stay unverified.  `occurrences` lists every reviewed occurrence of the PDF, non-empty with unique `occurrence_id`s, each exactly one disposition: a write (`game_ids`, `expected_games`, `game_contract`) or `skip` with a `reason`. The client guarantees the list is complete against the PDF; the server cannot know the true count. A write needs an existing Game (creating one while publishing awaits WINAD-10376: until then a write with a missing Game is refused with 409 and the PDF stays pending); a skip needs none. A PDF where every occurrence is skipped is valid: it creates no rows, is marked processed and stays internal-only to customers. A PDF with at least one write becomes customer-visible through its GameContracts. Linking a Game keeps the standard side effects, including marking its FOIA requested items received.  Under the RawContract's row lock WinAD rechecks that it is still a pending GAME PDF with the stored digest, and under the Games' locks that each still matches its snapshot (`neutral` included) and has no GameContract. Any refusal writes nothing and leaves the PDF pending. The receipt (RawContract id and, per occurrence, the occurrence id with the Game and GameContract ids, or the approved skip reason) is stored in the same transaction: an identical retry returns the original receipt (`status: already_published`) and writes nothing; a different request for a published PDF is refused. Requires winad_write and a manage-level user. 
+Publish a pending guarantee PDF (WINAD-10815) in ONE transaction: one GameContract per written occurrence, each linked to its existing Game(s), and pending cleared. It uses the RawContract that already exists (no second upload). The body is the per-occurrence plan of POST /game_contracts/apply (`game_ids`, `expected_games`, `game_contract`, with `occurrence_id` for `action_id`) plus the source binding `raw_contract_id` (must equal the path id) and `expected_sha256` (the stored PDF's digest) and the optional `expected_school_id` (WINAD-10822, a positive integer; omit it only until the caller sends it). The Game snapshot also carries `neutral`, rechecked in the transaction. `game_contract.verified` is optional and may only be false: published rows stay unverified.  `occurrences` lists every reviewed occurrence of the PDF, non-empty with unique `occurrence_id`s, each exactly one disposition: a write (`game_ids`, `expected_games`, `game_contract`) or `skip` with a `reason`. The client guarantees the list is complete against the PDF; the server cannot know the true count. A write needs an existing Game (creating one while publishing awaits WINAD-10376: until then a write with a missing Game is refused with 409 and the PDF stays pending); a skip needs none. A PDF where every occurrence is skipped is valid: it creates no rows, is marked processed and stays internal-only to customers. A PDF with at least one write becomes customer-visible through its GameContracts. Linking a Game keeps the standard side effects, including marking its FOIA requested items received.  Under the RawContract's row lock WinAD rechecks that it is still a pending GAME PDF with the stored digest and, when `expected_school_id` is sent, that its school_id equals it (a PDF with no school never matches; 422 with code `school_mismatch`, so a PDF moved to another school between review and publish is refused), and under the Games' locks that each still matches its snapshot (`neutral` included) and has no GameContract. Any refusal writes nothing and leaves the PDF pending. The receipt (RawContract id and, per occurrence, the occurrence id with the Game and GameContract ids, or the approved skip reason) is stored in the same transaction: an identical retry returns the original receipt (`status: already_published`) and writes nothing; an identical retry (`expected_school_id` is part of the request digest) is answered before the school check. A different request for a published PDF is refused. Requires winad_write and a manage-level user. 
 
 ### Examples
 
