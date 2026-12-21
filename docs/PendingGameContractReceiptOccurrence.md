@@ -1,4 +1,4 @@
-# WinthropClient::PendingGameContractReceiptOccurrencesInner
+# WinthropClient::PendingGameContractReceiptOccurrence
 
 ## Properties
 
@@ -15,7 +15,7 @@
 ```ruby
 require 'winthrop-client-ruby'
 
-instance = WinthropClient::PendingGameContractReceiptOccurrencesInner.new(
+instance = WinthropClient::PendingGameContractReceiptOccurrence.new(
   occurrence_id: null,
   disposition: null,
   game_ids: null,

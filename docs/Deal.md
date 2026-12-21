@@ -6,7 +6,9 @@
 | ---- | ---- | ----------- | ----- |
 | **id** | **Integer** |  | [optional] |
 | **school_id** | **Integer** |  | [optional] |
-| **vendor_id** | **Integer** |  | [optional] |
+| **vendor_id** | **Integer** | The legacy single-vendor column. Null on many older deals (WINAD-10860); read &#x60;vendors&#x60; for the deal&#39;s vendors. | [optional] |
+| **vendor_names** | **Array&lt;String&gt;** | The names of the deal&#39;s vendors (WINAD-10860), the same as the &#x60;name&#x60; of each entry in &#x60;vendors&#x60;. | [optional] |
+| **vendors** | [**Array&lt;ContactSearchCoachOptionsCoachesInner&gt;**](ContactSearchCoachOptionsCoachesInner.md) | The deal&#39;s vendors from the deals_vendors list, as in deal_searches (WINAD-10860). Empty for a pending deal. | [optional] |
 | **start_at** | **Time** |  | [optional] |
 | **end_at** | **Time** |  | [optional] |
 | **start_on** | **Date** | The deal&#39;s start date as a plain calendar date (YYYY-MM-DD): the UTC calendar date of the stored start_at/end_at instant, the same in every reader&#39;s time zone. Additive; the timestamp field next to it is unchanged. | [optional] |
@@ -32,6 +34,8 @@ instance = WinthropClient::Deal.new(
   id: null,
   school_id: null,
   vendor_id: null,
+  vendor_names: null,
+  vendors: null,
   start_at: 2019-01-01T00:00Z,
   end_at: 2019-01-01T00:00Z,
   start_on: Tue Jul 01 00:00:00 UTC 2025,

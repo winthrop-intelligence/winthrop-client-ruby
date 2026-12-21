@@ -5,6 +5,7 @@ All URIs are relative to *http://api-gateway.default.svc.cluster.local*
 | Method | HTTP request | Description |
 | ------ | ------------ | ----------- |
 | [**archive_admin_foia_labels**](DefaultApi.md#archive_admin_foia_labels) | **POST** /api/v1/admin/foia_labels/{id}/archive |  |
+| [**attach_income_report_file**](DefaultApi.md#attach_income_report_file) | **POST** /api/v1/income_reports/{incomeReportId}/attach_file |  |
 | [**average_conference_comp**](DefaultApi.md#average_conference_comp) | **GET** /api/v1/compensations/average_conference_comp |  |
 | [**average_division_comp**](DefaultApi.md#average_division_comp) | **GET** /api/v1/compensations/average_division_comp |  |
 | [**average_school_comp**](DefaultApi.md#average_school_comp) | **GET** /api/v1/compensations/average_school_comp |  |
@@ -86,6 +87,7 @@ All URIs are relative to *http://api-gateway.default.svc.cluster.local*
 | [**create_desk_request**](DefaultApi.md#create_desk_request) | **POST** /api/v1/desk_requests |  |
 | [**create_favorite**](DefaultApi.md#create_favorite) | **POST** /api/v1/favorites |  |
 | [**create_favorites_category**](DefaultApi.md#create_favorites_category) | **POST** /api/v1/favorites_categories |  |
+| [**create_first_requested_item_note**](DefaultApi.md#create_first_requested_item_note) | **POST** /api/v1/requested_items/{requestedItemId}/ri_note/create_if_blank |  |
 | [**create_foia_label**](DefaultApi.md#create_foia_label) | **POST** /api/v1/foia_labels |  |
 | [**create_foia_request**](DefaultApi.md#create_foia_request) | **POST** /api/v1/foia_requests |  |
 | [**create_foia_request_followup_sent_event**](DefaultApi.md#create_foia_request_followup_sent_event) | **POST** /api/v1/admin/foia_requests/{foiaRequestId}/followup_sent_events | Record a sent FOIA follow-up |
@@ -541,6 +543,7 @@ All URIs are relative to *http://api-gateway.default.svc.cluster.local*
 | [**regenerate_raw_contract_pdf**](DefaultApi.md#regenerate_raw_contract_pdf) | **POST** /api/v1/raw_contracts/{raw_contractId}/regenerate_pdf |  |
 | [**remove_admin_conference_school**](DefaultApi.md#remove_admin_conference_school) | **DELETE** /api/v1/admin/conferences/{id}/remove_school |  |
 | [**remove_admin_user_intercollegiate_authorization**](DefaultApi.md#remove_admin_user_intercollegiate_authorization) | **DELETE** /api/v1/admin/users/{id}/remove_intercollegiate_authorization |  |
+| [**replace_pending_requested_item_ri_note**](DefaultApi.md#replace_pending_requested_item_ri_note) | **PATCH** /api/v1/requested_items/{requestedItemId}/ri_note/replace_pending |  |
 | [**resolve_frs_export**](DefaultApi.md#resolve_frs_export) | **POST** /api/v1/frs_exports/resolve |  |
 | [**restore_admin_desk_report**](DefaultApi.md#restore_admin_desk_report) | **POST** /api/v1/admin/desk_reports/{uuid}/restore |  |
 | [**retry_frs_export**](DefaultApi.md#retry_frs_export) | **POST** /api/v1/frs_exports/{frsExportId}/retry |  |
@@ -720,6 +723,92 @@ end
 ### HTTP request headers
 
 - **Content-Type**: Not defined
+- **Accept**: application/json
+
+
+## attach_income_report_file
+
+> <IncomeReportAttachedFile> attach_income_report_file(income_report_id, file, expected_coach_id, expected_year, school_id, opts)
+
+
+
+Attach an Outside Income PDF to an existing income report that has no document yet (WINAD-10844), in one guarded write: the PDF is filed as a COACH RawContract under `school_id` and linked to the report, which is set to Complete. Use it when a coach's outside-income disclosure arrives after WinAD already holds the report for that coach and year; POST /raw_contracts followed by PATCH /income_reports/{incomeReportId} is the two-step alternative this replaces.  Send multipart/form-data with the PDF as `file`, the coach and year the caller expects the report to have (`expected_coach_id`, `expected_year`) and the school the disclosure came from (`school_id`). The file must really be a PDF (its bytes are checked, not its name or declared type) and its name at most 255 characters, as for POST /raw_contracts. There is no size limit of our own: the API gateway's request limit applies.  The inputs and the PDF are checked first (422). The report row is then locked and read again, and the write is refused with 409 and a machine-readable `code` when the report's coach is not `expected_coach_id` (`coach_mismatch`), its year is not `expected_year` (`year_mismatch`), it already has a document (`already_attached`), or it already holds an amount (`outside_income_cents`, 0 included: 0 means the form says no income) or a reporting period (`figures_present`): linking a document clears both (WINAD-10749), so they are protected rather than overwritten. A competing or repeated request waits for the first one and is then refused with `already_attached`, so the first attachment is kept. Any refusal or error leaves no RawContract, file or attachment behind.  The write changes only the report (raw_contract_id, contract_status_id) and its new document; it does not touch FOIA requested items. Verify the response (`raw_contract_id` set, `contract_status` COMPLETE) before marking the matching Outside Income requested item received. The document is a COACH one, so its text extraction is queued as for any coach upload. Both rows are recorded in the audit history with the acting user (none for a client-credentials token), the API client and the optional change_note. Requires the winad_write scope and an admin user (super admin or a user-less service token). 
+
+### Examples
+
+```ruby
+require 'time'
+require 'winthrop-client-ruby'
+# setup authorization
+WinthropClient.configure do |config|
+  # Configure API key authorization: ApiKey
+  config.api_key['Authorization'] = 'YOUR API KEY'
+  # Uncomment the following line to set a prefix for the API key, e.g. 'Bearer' (defaults to nil)
+  # config.api_key_prefix['Authorization'] = 'Bearer'
+
+  # Configure OAuth2 access token for authorization: Oauth2
+  config.access_token = 'YOUR ACCESS TOKEN'
+end
+
+api_instance = WinthropClient::DefaultApi.new
+income_report_id = 56 # Integer | ID of the income report to attach the PDF to
+file = File.new('/path/to/some/file') # File | The Outside Income PDF
+expected_coach_id = 56 # Integer | The coach the caller expects the report to belong to. A different coach is refused with 409 (code coach_mismatch).
+expected_year = 56 # Integer | The year the caller expects the report to have (season end year). A different year is refused with 409 (code year_mismatch).
+school_id = 56 # Integer | The school the disclosure came from; the filed document is stored under it. A missing value, one that is not a whole number or a school that does not exist is refused with 422 (errors.school_id).
+opts = {
+  change_note: 'change_note_example' # String | Optional. Why this change is being made, for the internal audit history. It is stored on every audit version this write creates. At most 500 characters after trimming; blank is the same as omitted; a value that is not text (a NUL character included) or is longer is refused with 422 (errors.change_note) before anything is written. Never returned by the write.
+}
+
+begin
+  
+  result = api_instance.attach_income_report_file(income_report_id, file, expected_coach_id, expected_year, school_id, opts)
+  p result
+rescue WinthropClient::ApiError => e
+  puts "Error when calling DefaultApi->attach_income_report_file: #{e}"
+end
+```
+
+#### Using the attach_income_report_file_with_http_info variant
+
+This returns an Array which contains the response data, status code and headers.
+
+> <Array(<IncomeReportAttachedFile>, Integer, Hash)> attach_income_report_file_with_http_info(income_report_id, file, expected_coach_id, expected_year, school_id, opts)
+
+```ruby
+begin
+  
+  data, status_code, headers = api_instance.attach_income_report_file_with_http_info(income_report_id, file, expected_coach_id, expected_year, school_id, opts)
+  p status_code # => 2xx
+  p headers # => { ... }
+  p data # => <IncomeReportAttachedFile>
+rescue WinthropClient::ApiError => e
+  puts "Error when calling DefaultApi->attach_income_report_file_with_http_info: #{e}"
+end
+```
+
+### Parameters
+
+| Name | Type | Description | Notes |
+| ---- | ---- | ----------- | ----- |
+| **income_report_id** | **Integer** | ID of the income report to attach the PDF to |  |
+| **file** | **File** | The Outside Income PDF |  |
+| **expected_coach_id** | **Integer** | The coach the caller expects the report to belong to. A different coach is refused with 409 (code coach_mismatch). |  |
+| **expected_year** | **Integer** | The year the caller expects the report to have (season end year). A different year is refused with 409 (code year_mismatch). |  |
+| **school_id** | **Integer** | The school the disclosure came from; the filed document is stored under it. A missing value, one that is not a whole number or a school that does not exist is refused with 422 (errors.school_id). |  |
+| **change_note** | **String** | Optional. Why this change is being made, for the internal audit history. It is stored on every audit version this write creates. At most 500 characters after trimming; blank is the same as omitted; a value that is not text (a NUL character included) or is longer is refused with 422 (errors.change_note) before anything is written. Never returned by the write. | [optional] |
+
+### Return type
+
+[**IncomeReportAttachedFile**](IncomeReportAttachedFile.md)
+
+### Authorization
+
+[ApiKey](../README.md#ApiKey), [Oauth2](../README.md#Oauth2)
+
+### HTTP request headers
+
+- **Content-Type**: multipart/form-data
 - **Accept**: application/json
 
 
@@ -4138,7 +4227,7 @@ api_instance = WinthropClient::DefaultApi.new
 opts = {
   change_note: 'change_note_example', # String | 
   income_report: WinthropClient::CreateAdminIncomeReportRequestIncomeReport.new, # CreateAdminIncomeReportRequestIncomeReport | 
-  raw_contract: WinthropClient::CreateAdminContractRequestRawContract.new # CreateAdminContractRequestRawContract | 
+  raw_contract: WinthropClient::UpdateAdminContractRequestRawContract.new # UpdateAdminContractRequestRawContract | 
 }
 
 begin
@@ -4174,7 +4263,7 @@ end
 | ---- | ---- | ----------- | ----- |
 | **change_note** | **String** |  | [optional] |
 | **income_report** | [**CreateAdminIncomeReportRequestIncomeReport**](CreateAdminIncomeReportRequestIncomeReport.md) |  | [optional] |
-| **raw_contract** | [**CreateAdminContractRequestRawContract**](CreateAdminContractRequestRawContract.md) |  | [optional] |
+| **raw_contract** | [**UpdateAdminContractRequestRawContract**](UpdateAdminContractRequestRawContract.md) |  | [optional] |
 
 ### Return type
 
@@ -5506,7 +5595,7 @@ end
 api_instance = WinthropClient::DefaultApi.new
 termination_agreement = WinthropClient::CreateTerminationAgreementRequestTerminationAgreement.new({coach_id: 37}) # CreateTerminationAgreementRequestTerminationAgreement | 
 opts = {
-  raw_contract: WinthropClient::CreateAdminContractRequestRawContract.new # CreateAdminContractRequestRawContract | 
+  raw_contract: WinthropClient::UpdateAdminContractRequestRawContract.new # UpdateAdminContractRequestRawContract | 
 }
 
 begin
@@ -5541,7 +5630,7 @@ end
 | Name | Type | Description | Notes |
 | ---- | ---- | ----------- | ----- |
 | **termination_agreement** | [**CreateTerminationAgreementRequestTerminationAgreement**](CreateTerminationAgreementRequestTerminationAgreement.md) |  |  |
-| **raw_contract** | [**CreateAdminContractRequestRawContract**](CreateAdminContractRequestRawContract.md) |  | [optional] |
+| **raw_contract** | [**UpdateAdminContractRequestRawContract**](UpdateAdminContractRequestRawContract.md) |  | [optional] |
 
 ### Return type
 
@@ -6818,6 +6907,82 @@ end
 ### Return type
 
 [**GetFavoritesCategories200ResponseInner**](GetFavoritesCategories200ResponseInner.md)
+
+### Authorization
+
+[ApiKey](../README.md#ApiKey), [Oauth2](../README.md#Oauth2)
+
+### HTTP request headers
+
+- **Content-Type**: application/json
+- **Accept**: application/json
+
+
+## create_first_requested_item_note
+
+> <RequestedItemNoteResponse> create_first_requested_item_note(requested_item_id, create_first_requested_item_note_request)
+
+
+
+Create the first note on the reviewed Pending Compensation item only if no note or contract exists.
+
+### Examples
+
+```ruby
+require 'time'
+require 'winthrop-client-ruby'
+# setup authorization
+WinthropClient.configure do |config|
+  # Configure API key authorization: ApiKey
+  config.api_key['Authorization'] = 'YOUR API KEY'
+  # Uncomment the following line to set a prefix for the API key, e.g. 'Bearer' (defaults to nil)
+  # config.api_key_prefix['Authorization'] = 'Bearer'
+
+  # Configure OAuth2 access token for authorization: Oauth2
+  config.access_token = 'YOUR ACCESS TOKEN'
+end
+
+api_instance = WinthropClient::DefaultApi.new
+requested_item_id = 56 # Integer | 
+create_first_requested_item_note_request = WinthropClient::CreateFirstRequestedItemNoteRequest.new({ri_note: WinthropClient::CreateFirstRequestedItemNoteRequestRiNote.new({note: 'note_example', request_id: 37, school_id: 37, coach_id: 37, compensation_id: 37, year: 37})}) # CreateFirstRequestedItemNoteRequest | 
+
+begin
+  
+  result = api_instance.create_first_requested_item_note(requested_item_id, create_first_requested_item_note_request)
+  p result
+rescue WinthropClient::ApiError => e
+  puts "Error when calling DefaultApi->create_first_requested_item_note: #{e}"
+end
+```
+
+#### Using the create_first_requested_item_note_with_http_info variant
+
+This returns an Array which contains the response data, status code and headers.
+
+> <Array(<RequestedItemNoteResponse>, Integer, Hash)> create_first_requested_item_note_with_http_info(requested_item_id, create_first_requested_item_note_request)
+
+```ruby
+begin
+  
+  data, status_code, headers = api_instance.create_first_requested_item_note_with_http_info(requested_item_id, create_first_requested_item_note_request)
+  p status_code # => 2xx
+  p headers # => { ... }
+  p data # => <RequestedItemNoteResponse>
+rescue WinthropClient::ApiError => e
+  puts "Error when calling DefaultApi->create_first_requested_item_note_with_http_info: #{e}"
+end
+```
+
+### Parameters
+
+| Name | Type | Description | Notes |
+| ---- | ---- | ----------- | ----- |
+| **requested_item_id** | **Integer** |  |  |
+| **create_first_requested_item_note_request** | [**CreateFirstRequestedItemNoteRequest**](CreateFirstRequestedItemNoteRequest.md) |  |  |
+
+### Return type
+
+[**RequestedItemNoteResponse**](RequestedItemNoteResponse.md)
 
 ### Authorization
 
@@ -39697,6 +39862,7 @@ end
 api_instance = WinthropClient::DefaultApi.new
 id = 56 # Integer | 
 opts = {
+  sent_on: Date.parse('2013-10-20'), # Date | ISO date the follow-up was sent, no later than today and no earlier than the request date. Defaults to today; a later recorded send is preserved. May also be sent in a JSON body.
   observed_cycle_key: 'observed_cycle_key_example' # String | The follow_up_cycle_key the caller saw. When it no longer matches the request's current cycle and a mark already consumed the observed cycle, nothing is written and an already-processed response is returned. A key that differs only because of an unrelated edit does not block the call. May also be sent in a JSON body.
 }
 
@@ -39731,6 +39897,7 @@ end
 | Name | Type | Description | Notes |
 | ---- | ---- | ----------- | ----- |
 | **id** | **Integer** |  |  |
+| **sent_on** | **Date** | ISO date the follow-up was sent, no later than today and no earlier than the request date. Defaults to today; a later recorded send is preserved. May also be sent in a JSON body. | [optional] |
 | **observed_cycle_key** | **String** | The follow_up_cycle_key the caller saw. When it no longer matches the request&#39;s current cycle and a mark already consumed the observed cycle, nothing is written and an already-processed response is returned. A key that differs only because of an unrelated edit does not block the call. May also be sent in a JSON body. | [optional] |
 
 ### Return type
@@ -41517,6 +41684,82 @@ end
 ### HTTP request headers
 
 - **Content-Type**: Not defined
+- **Accept**: application/json
+
+
+## replace_pending_requested_item_ri_note
+
+> <RequestedItemNoteResponse> replace_pending_requested_item_ri_note(requested_item_id, replace_pending_requested_item_ri_note_request)
+
+
+
+Replace the reviewed note of one still Pending item. Never creates or appends.
+
+### Examples
+
+```ruby
+require 'time'
+require 'winthrop-client-ruby'
+# setup authorization
+WinthropClient.configure do |config|
+  # Configure API key authorization: ApiKey
+  config.api_key['Authorization'] = 'YOUR API KEY'
+  # Uncomment the following line to set a prefix for the API key, e.g. 'Bearer' (defaults to nil)
+  # config.api_key_prefix['Authorization'] = 'Bearer'
+
+  # Configure OAuth2 access token for authorization: Oauth2
+  config.access_token = 'YOUR ACCESS TOKEN'
+end
+
+api_instance = WinthropClient::DefaultApi.new
+requested_item_id = 56 # Integer | 
+replace_pending_requested_item_ri_note_request = WinthropClient::ReplacePendingRequestedItemRiNoteRequest.new({ri_note: WinthropClient::ReplacePendingRequestedItemRiNoteRequestRiNote.new({note: 'note_example', expected_version: 'expected_version_example'})}) # ReplacePendingRequestedItemRiNoteRequest | 
+
+begin
+  
+  result = api_instance.replace_pending_requested_item_ri_note(requested_item_id, replace_pending_requested_item_ri_note_request)
+  p result
+rescue WinthropClient::ApiError => e
+  puts "Error when calling DefaultApi->replace_pending_requested_item_ri_note: #{e}"
+end
+```
+
+#### Using the replace_pending_requested_item_ri_note_with_http_info variant
+
+This returns an Array which contains the response data, status code and headers.
+
+> <Array(<RequestedItemNoteResponse>, Integer, Hash)> replace_pending_requested_item_ri_note_with_http_info(requested_item_id, replace_pending_requested_item_ri_note_request)
+
+```ruby
+begin
+  
+  data, status_code, headers = api_instance.replace_pending_requested_item_ri_note_with_http_info(requested_item_id, replace_pending_requested_item_ri_note_request)
+  p status_code # => 2xx
+  p headers # => { ... }
+  p data # => <RequestedItemNoteResponse>
+rescue WinthropClient::ApiError => e
+  puts "Error when calling DefaultApi->replace_pending_requested_item_ri_note_with_http_info: #{e}"
+end
+```
+
+### Parameters
+
+| Name | Type | Description | Notes |
+| ---- | ---- | ----------- | ----- |
+| **requested_item_id** | **Integer** |  |  |
+| **replace_pending_requested_item_ri_note_request** | [**ReplacePendingRequestedItemRiNoteRequest**](ReplacePendingRequestedItemRiNoteRequest.md) |  |  |
+
+### Return type
+
+[**RequestedItemNoteResponse**](RequestedItemNoteResponse.md)
+
+### Authorization
+
+[ApiKey](../README.md#ApiKey), [Oauth2](../README.md#Oauth2)
+
+### HTTP request headers
+
+- **Content-Type**: application/json
 - **Accept**: application/json
 
 
@@ -43421,7 +43664,7 @@ api_instance = WinthropClient::DefaultApi.new
 id = 56 # Integer | 
 opts = {
   contract: WinthropClient::CreateAdminContractRequestContract.new, # CreateAdminContractRequestContract | 
-  raw_contract: WinthropClient::CreateAdminContractRequestRawContract.new # CreateAdminContractRequestRawContract | 
+  raw_contract: WinthropClient::UpdateAdminContractRequestRawContract.new # UpdateAdminContractRequestRawContract | 
 }
 
 begin
@@ -43457,7 +43700,7 @@ end
 | ---- | ---- | ----------- | ----- |
 | **id** | **Integer** |  |  |
 | **contract** | [**CreateAdminContractRequestContract**](CreateAdminContractRequestContract.md) |  | [optional] |
-| **raw_contract** | [**CreateAdminContractRequestRawContract**](CreateAdminContractRequestRawContract.md) |  | [optional] |
+| **raw_contract** | [**UpdateAdminContractRequestRawContract**](UpdateAdminContractRequestRawContract.md) |  | [optional] |
 
 ### Return type
 
@@ -44585,7 +44828,7 @@ id = 56 # Integer | ID of the income report
 opts = {
   change_note: 'change_note_example', # String | 
   income_report: WinthropClient::CreateAdminIncomeReportRequestIncomeReport.new, # CreateAdminIncomeReportRequestIncomeReport | 
-  raw_contract: WinthropClient::CreateAdminContractRequestRawContract.new # CreateAdminContractRequestRawContract | 
+  raw_contract: WinthropClient::UpdateAdminContractRequestRawContract.new # UpdateAdminContractRequestRawContract | 
 }
 
 begin
@@ -44622,7 +44865,7 @@ end
 | **id** | **Integer** | ID of the income report |  |
 | **change_note** | **String** |  | [optional] |
 | **income_report** | [**CreateAdminIncomeReportRequestIncomeReport**](CreateAdminIncomeReportRequestIncomeReport.md) |  | [optional] |
-| **raw_contract** | [**CreateAdminContractRequestRawContract**](CreateAdminContractRequestRawContract.md) |  | [optional] |
+| **raw_contract** | [**UpdateAdminContractRequestRawContract**](UpdateAdminContractRequestRawContract.md) |  | [optional] |
 
 ### Return type
 
@@ -45960,7 +46203,7 @@ end
 api_instance = WinthropClient::DefaultApi.new
 id = 56 # Integer | 
 opts = {
-  raw_contract: WinthropClient::CreateAdminContractRequestRawContract.new # CreateAdminContractRequestRawContract | 
+  raw_contract: WinthropClient::UpdateAdminContractRequestRawContract.new # UpdateAdminContractRequestRawContract | 
 }
 
 begin
@@ -45995,7 +46238,7 @@ end
 | Name | Type | Description | Notes |
 | ---- | ---- | ----------- | ----- |
 | **id** | **Integer** |  |  |
-| **raw_contract** | [**CreateAdminContractRequestRawContract**](CreateAdminContractRequestRawContract.md) |  | [optional] |
+| **raw_contract** | [**UpdateAdminContractRequestRawContract**](UpdateAdminContractRequestRawContract.md) |  | [optional] |
 
 ### Return type
 

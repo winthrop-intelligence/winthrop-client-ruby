@@ -4,6 +4,7 @@
 
 | Name | Type | Description | Notes |
 | ---- | ---- | ----------- | ----- |
+| **replacement_version** | **String** | Opaque replacement precondition for a Pending note. Read with GET before review. | [optional] |
 | **id** | **Integer** |  |  |
 | **requested_item_id** | **Integer** |  |  |
 | **note** | **String** |  |  |
@@ -17,6 +18,7 @@
 require 'winthrop-client-ruby'
 
 instance = WinthropClient::RequestedItemNote.new(
+  replacement_version: null,
   id: 1,
   requested_item_id: 2,
   note: Received employment contract.,
