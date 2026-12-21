@@ -2814,15 +2814,5 @@ lib/winthrop-client-ruby/models/wire_change.rb
 lib/winthrop-client-ruby/models/wire_change_coach.rb
 lib/winthrop-client-ruby/models/wire_change_school.rb
 lib/winthrop-client-ruby/version.rb
-spec/models/create_first_requested_item_note_request_ri_note_spec.rb
-spec/models/create_first_requested_item_note_request_spec.rb
-spec/models/income_report_attach_file_conflict_spec.rb
-spec/models/income_report_attached_file_spec.rb
-spec/models/pending_game_contract_receipt_occurrence_spec.rb
-spec/models/pending_game_contract_state_receipt_spec.rb
-spec/models/pending_game_contract_state_spec.rb
-spec/models/replace_pending_requested_item_ri_note_request_ri_note_spec.rb
-spec/models/replace_pending_requested_item_ri_note_request_spec.rb
-spec/models/update_admin_contract_request_raw_contract_spec.rb
 spec/spec_helper.rb
 winthrop-client-ruby.gemspec

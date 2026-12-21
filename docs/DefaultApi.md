@@ -1656,7 +1656,7 @@ end
 
 
 
-Close one pending or received Compensation requested item as not available, in one transaction. The requested item becomes not_available and gets the operator's note; its Compensation becomes NOT_AVAILABLE and gets the same note as a comment sentence. Volunteer and graduate_assistant also add their position type to every position of the Compensation. Requires a user-backed token; the change is recorded as that user. Any failed check leaves both records unchanged.
+Close one pending or received Compensation requested item as not available, in one transaction. The requested item becomes not_available and gets the operator's note; its Compensation becomes NOT_AVAILABLE and gets the same note as a comment sentence. Volunteer and graduate_assistant also add their position type to every position of the Compensation. For a verified unpaid student manager only, student_employee replaces the reviewed receipt note (retaining audit history), sets the same Compensation comment and adds STUDENT_STAFF to the sole Manager position. It requires a received item, unshared empty REQUESTED pay and no coach contracts. Requires a user-backed token; the change is recorded as that user. Any failed check leaves both records unchanged.
 
 ### Examples
 
